@@ -1,0 +1,47 @@
+name: evals-lint
+
+on:
+  pull_request:
+    paths:
+      - "evals/**"
+      - "skills/**"
+      - ".github/workflows/evals-lint.yml"
+  push:
+    branches: [main]
+    paths:
+      - "evals/**"
+      - "skills/**"
+      - ".github/workflows/evals-lint.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  VALLY_TELEMETRY_OPTOUT: "1"
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install -g @microsoft/vally-cli@0.23.0
+      - name: Lint every eval spec
+        run: |
+          shopt -s nullglob
+          specs=(evals/*/eval.yaml)
+          if [ ${#specs[@]} -eq 0 ]; then
+            echo "::error::no evals/*/eval.yaml found"
+            exit 1
+          fi
+          failed=0
+          for f in "${specs[@]}"; do
+            vally lint --eval-spec "$f" || failed=1
+          done
+          exit $failed
