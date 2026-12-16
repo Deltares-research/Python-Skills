@@ -28,6 +28,10 @@ scripts/                          sync of the skills into ~/.copilot/skills
 .githooks/                        runs the sync after a pull or branch switch
 ```
 
+## Run the evals
+
+Each skill has evals in `evals/<skill>/eval.yaml`. To run them with Copilot, see [docs/testing.md](docs/testing.md).
+
 ## Releasing
 
 Bump `version` in `.github/plugin/plugin.json` on every release. Installed users only get an update when that string
