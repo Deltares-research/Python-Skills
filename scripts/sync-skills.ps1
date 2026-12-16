@@ -8,7 +8,8 @@
 #
 # Pruning: renamed/deleted skills are removed from the destination, but ONLY skills that
 # a previous run of this tool deployed (tracked in .sync-manifest-python.json, separate from any other skills repo).
-# Skills you authored by hand directly in ~/.copilot/skills are never touched.
+# Skills you authored by hand directly in ~/.copilot/skills are never touched: a source skill
+# whose deploy name is already taken by a folder not in the manifest is skipped with a warning.
 #
 # Usage:
 #   sync-skills.ps1 [-WhatIf]                        (dry-run: report, change nothing)
@@ -50,10 +51,23 @@ function Sync-ToDestination {
 
     if (-not $WhatIf) { New-Item -ItemType Directory -Force -Path $DestSkills | Out-Null }
 
+    $manifestPath = Join-Path $DestSkills '.sync-manifest-python.json'
+    $prev = @()
+    if (Test-Path $manifestPath) {
+        try { $prev = @((Get-Content $manifestPath -Raw | ConvertFrom-Json).skills) } catch { $prev = @() }
+    }
+    $owned = @()
+
     # 1. Mirror each source skill folder into <DestSkills>\<skill> (updates + intra-skill deletes).
+    #    /MIR deletes destination-only files, so never run it on a folder we did not deploy.
     foreach ($skill in $Sources.Keys) {
         $src = $Sources[$skill]
         $dst = Join-Path $DestSkills $skill
+        if ((Test-Path $dst) -and $prev -notcontains $skill) {
+            Write-Warning "[copilot] skipped '$skill': '$dst' exists and was not deployed by this tool. Rename or remove it to deploy the repo's skill."
+            continue
+        }
+        $owned += $skill
         if ($WhatIf) {
             Write-Output "[copilot] would mirror '$skill'"
         } else {
@@ -65,11 +79,6 @@ function Sync-ToDestination {
     }
 
     # 2. Prune skills we deployed before that no longer exist in source.
-    $manifestPath = Join-Path $DestSkills '.sync-manifest-python.json'
-    $prev = @()
-    if (Test-Path $manifestPath) {
-        try { $prev = @((Get-Content $manifestPath -Raw | ConvertFrom-Json).skills) } catch { $prev = @() }
-    }
     $stale = $prev | Where-Object { $_ -and -not $Sources.Contains($_) }
     foreach ($skill in $stale) {
         $dst = Join-Path $DestSkills $skill
@@ -79,16 +88,17 @@ function Sync-ToDestination {
         }
     }
 
-    # 3. Rewrite the manifest with the current source set.
+    # 3. Rewrite the manifest with the skills this tool owns (skipped names are left out).
     if (-not $WhatIf) {
-        @{ skills = @($Sources.Keys); updatedAt = (Get-Date).ToString('o') } |
+        @{ skills = @($owned); updatedAt = (Get-Date).ToString('o') } |
             ConvertTo-Json | Set-Content -Path $manifestPath -Encoding utf8
     }
 }
 
 try {
+    # An empty skills/ means "prune what we deployed"; a missing one means something is wrong.
+    if (-not (Test-Path $SkillsRoot -PathType Container)) { Write-Warning "$SkillsRoot not found; nothing changed"; exit 0 }
     $sources = Get-SourceSkills
-    if ($sources.Count -eq 0) { Write-Warning "No skills found under $SkillsRoot"; exit 0 }
 
     Write-Output "== syncing $($sources.Count) skill(s) -> copilot =="
     Sync-ToDestination -Sources $sources

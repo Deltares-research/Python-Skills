@@ -6,7 +6,7 @@ Skills for Python development at Deltares, for GitHub Copilot CLI.
 
 ```powershell
 copilot plugin marketplace add Deltares-research/Python-Skills
-copilot plugin install python@deltares-python
+copilot plugin install python@deltares
 ```
 
 To sync the skills into `~/.copilot/skills` from a clone instead, run `.\scripts\sync-skills.ps1` (add `-WhatIf` for a
