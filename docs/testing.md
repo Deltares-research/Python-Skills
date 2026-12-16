@@ -46,6 +46,19 @@ The report is written to `evals/results/`, which is not committed.
 - A single run can fail by chance, for example when the model answers without loading the skill. Add `--runs 3` with
   one `-e` file to see how often it happens.
 
+## Run them in GitHub Actions
+
+`evals-lint` lints the eval files on every pull request that touches skills or evals. It needs no token.
+
+`evals-run` runs the evals against a model and only starts by hand: **Actions > evals-run > Run workflow**, or
+
+```powershell
+gh workflow run evals-run.yml -f skill=fix-vulnerability -f runs=3
+```
+
+It uses the job's own token, so there is no secret to add, but an organization owner has to enable the policy
+"Allow use of Copilot CLI billed to the organization". The report is attached to the run as `eval-results`.
+
 ## What they check
 
 | Skill | Stimulus | Situation |
