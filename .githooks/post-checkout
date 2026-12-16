@@ -1,0 +1,29 @@
+#!/bin/sh
+# Fires after `git checkout` / branch switch (args: prev-HEAD new-HEAD branch-flag).
+# Only re-sync on a branch switch (flag == 1), not on file-level checkouts.
+[ "$3" = "1" ] || exit 0
+
+# ALWAYS sync from the MAIN checkout, never from the tree this hook happened to fire in.
+#
+# Why: `git worktree add` performs a checkout, so this hook fires with CWD inside the NEW
+# worktree. A relative `scripts/sync-skills.ps1` would then mirror from that worktree's tree,
+# and sync-skills.ps1 prunes any skill missing from its source — so adding a worktree off an
+# older base silently DELETED skills from ~/.copilot/skills that exist
+# only on a newer branch. Observed: `git worktree add` off the pre-feature commit wiped the
+# unmerged `implement-issue` skill. The main checkout is the one canonical source.
+#
+# `git worktree list --porcelain` always lists the main worktree first; fall back to the
+# parent of the common git dir (works in a linked worktree too), then to the current tree.
+main_wt=$(git worktree list --porcelain 2>/dev/null | sed -n '1s/^worktree //p')
+if [ -z "$main_wt" ]; then
+    common=$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null)
+    [ -n "$common" ] && main_wt=$(dirname "$common")
+fi
+[ -n "$main_wt" ] || main_wt=$(git rev-parse --show-toplevel 2>/dev/null)
+
+# No resolvable main checkout, or it has no sync script: do nothing rather than guess.
+[ -n "$main_wt" ] && [ -f "$main_wt/scripts/sync-skills.ps1" ] || exit 0
+
+if command -v pwsh >/dev/null 2>&1; then PS=pwsh; else PS=powershell; fi
+"$PS" -NoProfile -ExecutionPolicy Bypass -File "$main_wt/scripts/sync-skills.ps1"
+exit 0

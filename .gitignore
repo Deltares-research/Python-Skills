@@ -1,0 +1,6 @@
+*.env
+
+# vally eval run output
+evals/results/
+# vally's default, if --output-dir is left out
+vally-results/

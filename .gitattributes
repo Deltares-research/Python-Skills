@@ -1,0 +1,5 @@
+# Shell scripts MUST keep LF endings. `core.autocrlf=true` is set on the Windows clones, which
+# would otherwise check these out with CRLF — and `sh` then fails on `#!/bin/sh\r` ("bad
+# interpreter"), silently killing the git hooks that mirror skills to ~/.copilot.
+.githooks/* text eol=lf
+*.sh        text eol=lf

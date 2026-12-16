@@ -1,0 +1,15 @@
+{
+  "name": "deltares-python",
+  "owner": {
+    "name": "Mostafa Farrag",
+    "url": "https://github.com/Deltares-research"
+  },
+  "description": "Skills for Python development at Deltares, for GitHub Copilot CLI.",
+  "plugins": [
+    {
+      "name": "python",
+      "source": "./",
+      "description": "Skills for Python development at Deltares."
+    }
+  ]
+}

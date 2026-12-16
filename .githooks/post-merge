@@ -1,0 +1,29 @@
+#!/bin/sh
+# Fires after `git pull` / `git merge`. Re-mirror skills to ~/.copilot.
+# Prefer PowerShell 7 (pwsh) but fall back to Windows PowerShell 5.1 if it isn't installed.
+
+# ALWAYS run from the MAIN checkout, never from the tree this hook happened to fire in.
+#
+# Why: a `git pull` inside a linked worktree runs this hook with CWD in that worktree, and
+# repo-relative script paths would then mirror from the worktree's tree. sync-skills.ps1
+# prunes any skill missing from its source, so syncing from a tree on an older base silently
+# DELETES skills that exist only on a newer branch (see the note in post-checkout — this is
+# how the unmerged `implement-issue` skill disappeared from the synced skills). The main
+# checkout is the one canonical source for both scripts below.
+#
+# `git worktree list --porcelain` always lists the main worktree first; fall back to the
+# parent of the common git dir (works in a linked worktree too), then to the current tree.
+main_wt=$(git worktree list --porcelain 2>/dev/null | sed -n '1s/^worktree //p')
+if [ -z "$main_wt" ]; then
+    common=$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null)
+    [ -n "$common" ] && main_wt=$(dirname "$common")
+fi
+[ -n "$main_wt" ] || main_wt=$(git rev-parse --show-toplevel 2>/dev/null)
+
+# No resolvable main checkout: do nothing rather than mirror from the wrong tree.
+[ -n "$main_wt" ] || exit 0
+
+if command -v pwsh >/dev/null 2>&1; then PS=pwsh; else PS=powershell; fi
+[ -f "$main_wt/scripts/sync-skills.ps1" ] && \
+    "$PS" -NoProfile -ExecutionPolicy Bypass -File "$main_wt/scripts/sync-skills.ps1"
+exit 0
